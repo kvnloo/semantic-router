@@ -25,6 +25,21 @@ func TestChatDiscoveryExcludesNativeOnlyAliases(t *testing.T) {
 	}
 }
 
+func TestEntrypointsOnlyCatalogListsOnlyExplicitChatAliases(t *testing.T) {
+	cfg := &config.RouterConfig{
+		RouterOptions: config.RouterOptions{EntrypointsOnly: true, ListBackendModels: true},
+		BackendModels: config.BackendModels{ModelConfig: map[string]config.ModelParams{"worker": {}}},
+		Entrypoints:   []config.EntrypointMapping{{API: config.SystemOneAPI, ModelNames: []string{"native"}}},
+	}
+	if data := NewOpenAIModelList(cfg, 123).Data; data == nil || len(data) != 0 {
+		t.Fatalf("catalog without explicit chat entrypoints = %#v, want an empty JSON array", data)
+	}
+	cfg.Entrypoints = append(cfg.Entrypoints, config.EntrypointMapping{ModelNames: []string{"company/chat"}, Recipe: "other"})
+	if data := NewOpenAIModelList(cfg, 123).Data; len(data) != 1 || data[0].ID != "company/chat" {
+		t.Fatalf("catalog with one explicit chat entrypoint = %#v", data)
+	}
+}
+
 func TestNewOpenAIModelListUsesSourceMetadata(t *testing.T) {
 	cfg := &config.RouterConfig{
 		RouterOptions: config.RouterOptions{
@@ -145,10 +160,10 @@ providers:
   models:
     - name: zeta
       loras: [{name: shared}]
-      backend_refs: [{provider: vllm, endpoint: "10.0.0.2:8000"}]
+      backend_refs: [{provider: vllm, endpoint: "<private:lan-ipv4>:8000"}]
     - name: alpha
       loras: [{name: shared}, {name: only-alpha}]
-      backend_refs: [{provider: vllm, endpoint: "10.0.0.1:8000"}]
+      backend_refs: [{provider: vllm, endpoint: "<private:lan-ipv4>:8000"}]
     - name: notes-only
       context_window_size: 32768
     - name: shared
@@ -187,7 +202,7 @@ version: v0.5
 providers:
   models:
     - name: m
-      backend_refs: [{provider: vllm, endpoint: "10.0.0.1:8000"}]
+      backend_refs: [{provider: vllm, endpoint: "<private:lan-ipv4>:8000"}]
 entrypoints:
   - {model_names: [vllm-sr/auto], recipe: default, default: true, review_model: vllm-sr/review, memory_model: vllm-sr/memory}
   - {model_names: [vllm-sr/review], recipe: default}
@@ -220,7 +235,7 @@ version: v0.5
 providers:
   models:
     - name: m
-      backend_refs: [{provider: vllm, endpoint: "10.0.0.1:8000"}]
+      backend_refs: [{provider: vllm, endpoint: "<private:lan-ipv4>:8000"}]
 entrypoints:
   - {model_names: [vllm-sr/auto], recipe: default` + marked + `}
   - {model_names: [coding], recipe: default, memory_model: vllm-sr/auto, review_model: helper}

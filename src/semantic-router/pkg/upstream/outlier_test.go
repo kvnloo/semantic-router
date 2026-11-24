@@ -25,7 +25,7 @@ func detachedCluster(t *testing.T, spec ClusterSpec, clock Clock) *cluster {
 func endpointSpecs(names ...string) []EndpointSpec {
 	specs := make([]EndpointSpec, len(names))
 	for i, name := range names {
-		specs[i] = EndpointSpec{Name: name, Scheme: "http", Host: "10.0.0.1", Port: 8000 + i, Weight: 1}
+		specs[i] = EndpointSpec{Name: name, Scheme: "http", Host: "<private:lan-ipv4>", Port: 8000 + i, Weight: 1}
 	}
 	return specs
 }
@@ -209,5 +209,34 @@ func TestDoEjectsAFailingEndpointAndRoutesAround(t *testing.T) {
 	clock.Advance(30 * time.Second)
 	if inRotation(set.clusters["eject-e2e"]) != "failinghealthy" {
 		t.Fatal("the ejected endpoint did not return after the base ejection time")
+	}
+}
+
+func TestFallbackDeadlineCountsFailedCandidateOnceForOutlierDetection(t *testing.T) {
+	failing := endpointOf(t, "failing", backend(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, "failed")
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	spec := clusterOf("fallback-eject", failing)
+	spec.Outlier = &OutlierSpec{Consecutive5xx: 3}
+	set := newSet(t, Options{Clock: newManualClock()}, spec)
+	req := post(spec.Name)
+	req.ResponseStartDeadline = time.Now().Add(500 * time.Millisecond)
+	resp, err := set.do(t.Context(), req, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusServiceUnavailable || resp.Local != nil {
+		t.Fatalf("status = %d, local = %v, want the upstream 503", resp.StatusCode, resp.Local)
+	}
+	c := set.clusters[spec.Name]
+	c.mu.Lock()
+	got := c.endpoints[0].outlier.consecutive5xx
+	c.mu.Unlock()
+	if got != 1 {
+		t.Fatalf("consecutive 5xx = %d, want one observation for the 503", got)
 	}
 }

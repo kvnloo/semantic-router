@@ -205,18 +205,18 @@ class HooksTest(unittest.TestCase):
             ),
             # an address the model cut short is hidden whole
             (
-                "connect to 192.168.1.20 now",
-                span("IP_ADDRESS", "connect to 192.168.1.20 now", "192.168.1"),
+                "connect to <private:lan-ipv4> now",
+                span("IP_ADDRESS", "connect to <private:lan-ipv4> now", "192.168.1"),
                 "connect to [vsr:ip] now",
             ),
             (
-                "the host is 10.0.0.12.",
-                span("IP_ADDRESS", "the host is 10.0.0.12.", "10.0.0"),
+                "the host is <private:lan-ipv4>.",
+                span("IP_ADDRESS", "the host is <private:lan-ipv4>.", "10.0.0"),
                 "the host is [vsr:ip].",
             ),
             (
-                "listen on 192.168.1.20:8080",
-                span("IP_ADDRESS", "listen on 192.168.1.20:8080", "168.1.20"),
+                "listen on <private:lan-ipv4>:8080",
+                span("IP_ADDRESS", "listen on <private:lan-ipv4>:8080", "168.1.20"),
                 "listen on [vsr:ip]:8080",
             ),
             (
@@ -713,6 +713,20 @@ class TurnLineTest(unittest.TestCase):
         )
         self.assertEqual(
             self.management.asked, [{"turn_id": TURN, "limit": "100", "offset": "0"}]
+        )
+
+    def test_a_call_the_router_blocked_reads_as_blocked(self):
+        # refused after routing: the model it chose never answered
+        blocked = {
+            "turn_id": TURN,
+            "decision": "block_marker",
+            "selected_model": "gpt-6-luna",
+            "disposition": "refused",
+        }
+        self.management.records = [call("gpt-6-luna", "coding"), blocked]
+        self.assertEqual(
+            run("stop", stop(), self.env)["systemMessage"],
+            "▚▞ vSR turn · 2 calls: blocked (1), gpt-6-luna (1) · decisions: block_marker, coding",
         )
 
     def test_a_turn_the_router_has_no_record_of_or_that_cannot_be_read_ends_without_a_line(

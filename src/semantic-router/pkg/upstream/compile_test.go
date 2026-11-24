@@ -36,11 +36,11 @@ providers:
       backend_refs:
         - name: a
           provider: vllm
-          endpoint: 10.0.0.1:8000
+          endpoint: <private:lan-ipv4>:8000
           weight: 3
         - name: b
           provider: vllm
-          endpoint: 10.0.0.2:8000
+          endpoint: <private:lan-ipv4>:8000
     - name: alpha
       provider_model_id: alpha-model
       api_format: openai
@@ -82,8 +82,8 @@ func TestCompileMapsEndpointsAndRouteBehavior(t *testing.T) {
 	topology := compileYAML(t, compileFixture)
 	zeta := topology.cluster("zeta")
 	wantZeta := []EndpointSpec{
-		{Name: "zeta_a", Scheme: "http", Host: "10.0.0.1", Port: 8000, Weight: 3},
-		{Name: "zeta_b", Scheme: "http", Host: "10.0.0.2", Port: 8000, Weight: 1},
+		{Name: "zeta_a", Scheme: "http", Host: "<private:lan-ipv4>", Port: 8000, Weight: 3},
+		{Name: "zeta_b", Scheme: "http", Host: "<private:lan-ipv4>", Port: 8000, Weight: 1},
 	}
 	if !reflect.DeepEqual(zeta.Endpoints, wantZeta) || zeta.LBPolicy != LBLeastRequest || zeta.TLS != nil {
 		t.Fatalf("zeta = %+v", zeta)
@@ -94,7 +94,7 @@ func TestCompileMapsEndpointsAndRouteBehavior(t *testing.T) {
 
 	alpha := topology.cluster("alpha")
 	wantAlpha := []EndpointSpec{{
-		Name: "alpha_primary", Scheme: "https", Host: "api.example.test", Port: 443, Weight: 1, IPv4Only: true,
+		Name: "alpha_primary", Scheme: "https", Host: "api.example.test", Port: 443, Weight: 1,
 	}}
 	if !reflect.DeepEqual(alpha.Endpoints, wantAlpha) || alpha.LBPolicy != LBRoundRobin {
 		t.Fatalf("alpha endpoints = %+v policy = %s", alpha.Endpoints, alpha.LBPolicy)
@@ -162,21 +162,21 @@ providers:
         health_check_interval: 5s
         health_check_timeout: 1s
       backend_refs:
-        - {name: a, provider: vllm, endpoint: '10.0.0.1:8000'}
-        - {name: b, provider: vllm, endpoint: '10.0.0.2:8000'}
+        - {name: a, provider: vllm, endpoint: '<private:lan-ipv4>:8000'}
+        - {name: b, provider: vllm, endpoint: '<private:lan-ipv4>:8000'}
     - name: single
       provider_model_id: single-model
       api_format: openai
       reliability:
         consecutive_5xx: 3
       backend_refs:
-        - {name: a, provider: vllm, endpoint: '10.0.0.3:8000'}
+        - {name: a, provider: vllm, endpoint: '<private:lan-ipv4>:8000'}
     - name: plain
       provider_model_id: plain-model
       api_format: openai
       backend_refs:
-        - {name: a, provider: vllm, endpoint: '10.0.0.4:8000'}
-        - {name: b, provider: vllm, endpoint: '10.0.0.5:8000'}
+        - {name: a, provider: vllm, endpoint: '<private:lan-ipv4>:8000'}
+        - {name: b, provider: vllm, endpoint: '<private:lan-ipv4>:8000'}
 recipes:
   - name: default
 `
@@ -253,7 +253,7 @@ func TestCompileRejectsWhatEnvoyRenderingRejects(t *testing.T) {
 	}{
 		{
 			name:     "https to an IP literal",
-			endpoint: config.VLLMEndpoint{Name: "e", Address: "10.0.0.1", Port: 443, Protocol: "https", Model: "m"},
+			endpoint: config.VLLMEndpoint{Name: "e", Address: "<private:lan-ipv4>", Port: 443, Protocol: "https", Model: "m"},
 			want:     "DNS hostname",
 		},
 		{
@@ -282,8 +282,8 @@ func TestCompileRejectsWhatEnvoyRenderingRejects(t *testing.T) {
 func TestCompileWithoutAuthoredOrderSortsAliases(t *testing.T) {
 	topology, err := Compile(&config.RouterConfig{BackendModels: config.BackendModels{
 		VLLMEndpoints: []config.VLLMEndpoint{
-			{Name: "m2", Address: "10.0.0.2", Port: 80, Model: "zz"},
-			{Name: "m1", Address: "10.0.0.1", Port: 80, Model: "aa"},
+			{Name: "m2", Address: "<private:lan-ipv4>", Port: 80, Model: "zz"},
+			{Name: "m1", Address: "<private:lan-ipv4>", Port: 80, Model: "aa"},
 		},
 	}})
 	if err != nil {

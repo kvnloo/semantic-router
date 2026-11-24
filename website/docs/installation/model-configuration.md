@@ -44,6 +44,10 @@ shows the supported combinations and invalid mixtures.
 
 ```yaml
 version: v0.5
+listeners:
+  - name: http
+    address: 0.0.0.0
+    port: 8899
 providers:
   defaults:
     model: local-chat
@@ -191,10 +195,10 @@ providers:
       backend_refs:
         - name: replica-a
           provider: vllm
-          endpoint: 10.0.0.1:8000
+          endpoint: <private:lan-ipv4>:8000
         - name: replica-b
           provider: vllm
-          endpoint: 10.0.0.2:8000
+          endpoint: <private:lan-ipv4>:8000
 ```
 
 | Field | Default | Effect |

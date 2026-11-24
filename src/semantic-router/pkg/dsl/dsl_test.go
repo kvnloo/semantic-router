@@ -2405,7 +2405,7 @@ func TestLargeScaleInput(t *testing.T) {
 
 func TestAllSignalTypesRoundTrip(t *testing.T) {
 	input := `
-SIGNAL keyword kw { operator: "any" keywords: ["test"] case_sensitive: true method: "exact" }
+SIGNAL keyword kw { operator: "any" keywords: ["test"] case_sensitive: true method: "regex" }
 SIGNAL jailbreak emb { predicate: { gte: 0.75 } }
 SIGNAL domain dom { description: "test" labels: ["math"] }
 SIGNAL fact_check fc { description: "fact check" }
@@ -3423,7 +3423,7 @@ func TestDecompileOmitsLegacyStaticSections(t *testing.T) {
 		BackendModels: config.BackendModels{
 			DefaultModel: "m:1b",
 			VLLMEndpoints: []config.VLLMEndpoint{
-				{Name: "ep1", Address: "10.0.0.1", Port: 8000, Model: "m:1b"},
+				{Name: "ep1", Address: "<private:lan-ipv4>", Port: 8000, Model: "m:1b"},
 			},
 			ProviderProfiles: map[string]config.ProviderProfile{
 				"pp1": {Type: "openai", BaseURL: "https://api.openai.com/v1"},
